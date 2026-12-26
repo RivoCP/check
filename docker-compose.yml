@@ -1,0 +1,12 @@
+services:
+  rivocp-check:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+      # Uncomment to enable the live SMTP test inbox receiver on port 25:
+      # - "25:2525"
+    environment:
+      PORT: "8080"
+      MAIL_DOMAIN: "check.rivocp.com"
+      # SMTP_ADDR: ":2525"

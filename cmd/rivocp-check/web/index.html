@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RivoCP Check — Free Mail, DNS, TLS &amp; Blacklist Inspector</title>
+  <style>
+    :root {
+      --bg: #09090b; --surface: #111114; --muted: #18181b; --border: #27272a;
+      --fg: #fafafa; --fg-muted: #a1a1aa; --primary: #fafafa; --primary-fg: #09090b;
+      --ok: #10b981; --warn: #f59e0b; --fail: #ef4444; --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.5; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 28px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
+    .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--muted); color: var(--fg-muted); font-weight: 600; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 20px; }
+    .form-row { display: grid; grid-template-columns: 1fr 160px auto; gap: 10px; }
+    @media (max-width: 640px) { .form-row { grid-template-columns: 1fr; } }
+    input { width: 100%; background: var(--bg); border: 1px solid #3f3f46; color: var(--fg); border-radius: 8px; padding: 10px 12px; font-size: 14px; outline: none; }
+    input:focus { border-color: var(--fg); box-shadow: 0 0 0 3px rgba(250,250,250,0.12); }
+    button { background: var(--primary); color: var(--primary-fg); border: 0; border-radius: 8px; padding: 10px 18px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    button.secondary { background: var(--muted); color: var(--fg); border: 1px solid var(--border); }
+    button:disabled { opacity: 0.5; cursor: wait; }
+    .score-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+    .score-big { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+    .badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+    .pass { background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+    .warn { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }
+    .fail { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    td { padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--fg-muted); word-break: break-word; }
+    .hint { font-size: 12px; color: #38bdf8; margin-top: 4px; }
+    .muted { color: var(--fg-muted); font-size: 13px; }
+    footer { text-align: center; margin-top: 36px; font-size: 12px; color: var(--fg-muted); }
+    a { color: var(--fg); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <span>RivoCP Check</span>
+        <span class="pill">check.rivocp.com</span>
+      </div>
+      <div class="muted">Free Open-Source Mail, DNS, TLS &amp; Blacklist Inspector</div>
+    </header>
+
+    <div class="card">
+      <form id="checkForm" class="form-row">
+        <input id="domainInput" type="text" placeholder="Enter domain (e.g. lechner-widmann.eu)" required />
+        <input id="selectorInput" type="text" value="default" placeholder="DKIM selector" />
+        <button id="runBtn" type="submit">Run Full Audit</button>
+      </form>
+      <p class="muted" style="margin:10px 0 0;">
+        Checks MX, SPF, DKIM (RSA bits), DMARC, rDNS/PTR, MTA-STS (DNS + HTTPS), TLS-RPT, 8 DNSBL blacklists, TLS 1.3 &amp; HTTP/3 security headers.
+      </p>
+    </div>
+
+    <div id="resultCard" class="card" style="display:none;"></div>
+
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+        <div>
+          <strong>Live SMTP Test Inbox</strong>
+          <div class="muted">Generate a disposable inbox to verify live outgoing SPF, DKIM, rDNS &amp; HELO delivery.</div>
+        </div>
+        <button id="smtpBtn" class="secondary" type="button">Create Test Inbox</button>
+      </div>
+      <div id="smtpBox" style="display:none;margin-top:14px;padding:12px;border-radius:8px;background:var(--bg);border:1px solid var(--border);"></div>
+    </div>
+
+    <footer>
+      Powered by <a href="https://github.com/RivoCP/check" target="_blank" rel="noopener">RivoCP Check</a> (AGPL-3.0) · Free JSON API: <code>GET /api/v1/check/domain?domain=example.com</code>
+    </footer>
+  </div>
+
+  <script>
+    const form = document.getElementById('checkForm');
+    const resultCard = document.getElementById('resultCard');
+    const runBtn = document.getElementById('runBtn');
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const domain = document.getElementById('domainInput').value.trim();
+      const selector = document.getElementById('selectorInput').value.trim() || 'default';
+      if (!domain) return;
+      runBtn.disabled = true;
+      runBtn.textContent = 'Checking...';
+      resultCard.style.display = 'block';
+      resultCard.innerHTML = '<div class="muted">Running 10 live checks in parallel...</div>';
+
+      try {
+        const res = await fetch(`/api/v1/check/domain?domain=${encodeURIComponent(domain)}&selector=${encodeURIComponent(selector)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Audit failed');
+
+        const tone = data.score >= 8.5 ? 'pass' : (data.score >= 6.5 ? 'warn' : 'fail');
+        const rows = (data.checks || []).map(c => `
+          <tr>
+            <td style="font-weight:600;white-space:nowrap;">${esc(c.label)}</td>
+            <td>
+              <div class="mono">${esc(c.detail)}</div>
+              ${c.hint ? `<div class="hint">→ ${esc(c.hint)}</div>` : ''}
+            </td>
+            <td style="text-align:right;white-space:nowrap;"><span class="badge ${esc(c.status)}">${esc(c.status)}</span></td>
+          </tr>`).join('');
+
+        resultCard.innerHTML = `
+          <div class="score-bar">
+            <div>
+              <div class="score-big">${data.score.toFixed(1)} / 10 <span class="badge ${tone}" style="vertical-align:middle;margin-left:6px;">Grade ${esc(data.grade)}</span></div>
+              <div class="muted" style="margin-top:4px;">${esc(data.domain)} · Checked in ${esc(data.duration)} · IPv4: ${esc((data.ipv4 || []).join(', ') || '—')}</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <span class="badge pass">${data.passed} PASS</span>
+              ${data.warnings ? `<span class="badge warn">${data.warnings} WARN</span>` : ''}
+              ${data.failed ? `<span class="badge fail">${data.failed} FAIL</span>` : ''}
+            </div>
+          </div>
+          <table><tbody>${rows}</tbody></table>`;
+      } catch (err) {
+        resultCard.innerHTML = `<div class="badge fail">Error</div> <span class="muted">${esc(err.message)}</span>`;
+      } finally {
+        runBtn.disabled = false;
+        runBtn.textContent = 'Run Full Audit';
+      }
+    });
+
+    document.getElementById('smtpBtn').addEventListener('click', async () => {
+      const box = document.getElementById('smtpBox');
+      box.style.display = 'block';
+      box.innerHTML = '<span class="muted">Creating disposable inbox...</span>';
+      try {
+        const res = await fetch('/api/v1/mailtest/session', { method: 'POST' });
+        const s = await res.json();
+        box.innerHTML = `<div>Send a test email to: <code style="color:#34d399;user-select:all;">${esc(s.address)}</code></div>
+          <div class="muted" style="margin-top:6px;">API Poll URL: <code>/api/v1/mailtest/session/${esc(s.id)}</code> (expires in 30 min)</div>`;
+      } catch (err) {
+        box.innerHTML = `<span class="muted">Failed: ${esc(err.message)}</span>`;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+*.exe
+/rivocp-check
+.env
+*.code-workspace
