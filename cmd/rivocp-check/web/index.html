@@ -1,152 +1,872 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RivoCP Check — Free Mail, DNS, TLS &amp; Blacklist Inspector</title>
+  <title>RivoCP Check — Mail, DNS, TLS &amp; Blacklist Inspector</title>
   <style>
     :root {
-      --bg: #09090b; --surface: #111114; --muted: #18181b; --border: #27272a;
-      --fg: #fafafa; --fg-muted: #a1a1aa; --primary: #fafafa; --primary-fg: #09090b;
-      --ok: #10b981; --warn: #f59e0b; --fail: #ef4444; --radius: 10px;
+      --bg: #070b18;
+      --bg-card: rgba(15, 23, 42, 0.78);
+      --bg-card-solid: #0f172a;
+      --bg-input: rgba(10, 15, 30, 0.9);
+      --border: rgba(148, 163, 184, 0.18);
+      --border-strong: rgba(56, 189, 248, 0.4);
+      --fg: #f8fafc;
+      --fg-muted: #94a3b8;
+      --cyan: #06b6d4;
+      --blue: #3b82f6;
+      --violet: #8b5cf6;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --shadow: 0 20px 50px -15px rgba(2, 6, 23, 0.65);
+      --radius: 16px;
     }
+
+    html[data-theme="light"] {
+      --bg: #f0f7ff;
+      --bg-card: rgba(255, 255, 255, 0.88);
+      --bg-card-solid: #ffffff;
+      --bg-input: #ffffff;
+      --border: rgba(59, 130, 246, 0.18);
+      --border-strong: rgba(6, 182, 212, 0.5);
+      --fg: #0f172a;
+      --fg-muted: #475569;
+      --shadow: 0 18px 40px -16px rgba(30, 64, 175, 0.16);
+    }
+
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.5; }
-    .wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
-    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 28px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
-    .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--muted); color: var(--fg-muted); font-weight: 600; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 20px; }
-    .form-row { display: grid; grid-template-columns: 1fr 160px auto; gap: 10px; }
-    @media (max-width: 640px) { .form-row { grid-template-columns: 1fr; } }
-    input { width: 100%; background: var(--bg); border: 1px solid #3f3f46; color: var(--fg); border-radius: 8px; padding: 10px 12px; font-size: 14px; outline: none; }
-    input:focus { border-color: var(--fg); box-shadow: 0 0 0 3px rgba(250,250,250,0.12); }
-    button { background: var(--primary); color: var(--primary-fg); border: 0; border-radius: 8px; padding: 10px 18px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-    button.secondary { background: var(--muted); color: var(--fg); border: 1px solid var(--border); }
-    button:disabled { opacity: 0.5; cursor: wait; }
-    .score-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
-    .score-big { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
-    .badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
-    .pass { background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
-    .warn { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }
-    .fail { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    td { padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--fg-muted); word-break: break-word; }
-    .hint { font-size: 12px; color: #38bdf8; margin-top: 4px; }
-    .muted { color: var(--fg-muted); font-size: 13px; }
-    footer { text-align: center; margin-top: 36px; font-size: 12px; color: var(--fg-muted); }
-    a { color: var(--fg); text-decoration: none; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.55;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Vibrant ambient aurora mesh */
+    body::before, body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::before {
+      background:
+        radial-gradient(circle at 12% 10%, rgba(6, 182, 212, 0.24), transparent 36%),
+        radial-gradient(circle at 86% 14%, rgba(139, 92, 246, 0.26), transparent 38%),
+        radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.16), transparent 42%);
+    }
+    html[data-theme="light"] body::before {
+      background:
+        radial-gradient(circle at 12% 8%, rgba(6, 182, 212, 0.18), transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(139, 92, 246, 0.18), transparent 40%),
+        radial-gradient(circle at 52% 92%, rgba(16, 185, 129, 0.14), transparent 42%);
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 28px 20px 72px;
+    }
+
+    /* Top Nav */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 34px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--fg);
+    }
+    .logo-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 52%, #8b5cf6 100%);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 18px;
+      box-shadow: 0 8px 24px rgba(59, 130, 246, 0.35);
+    }
+    .brand-title { font-size: 19px; font-weight: 800; letter-spacing: -0.025em; }
+    .brand-sub { font-size: 12px; color: var(--fg-muted); display: block; margin-top: -2px; }
+
+    .nav-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--emerald);
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2);
+    }
+    .dot.amber { background: var(--amber); box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.22); }
+
+    .icon-btn {
+      background: var(--bg-card);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .icon-btn:hover { border-color: var(--cyan); transform: translateY(-1px); }
+
+    /* Hero */
+    .hero {
+      text-align: center;
+      max-width: 740px;
+      margin: 0 auto 28px;
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(28px, 4.5vw, 44px);
+      font-weight: 850;
+      letter-spacing: -0.035em;
+      line-height: 1.12;
+      background: linear-gradient(120deg, #38bdf8 0%, #818cf8 48%, #34d399 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    html[data-theme="light"] .hero h1 {
+      background: linear-gradient(120deg, #0284c7 0%, #6366f1 50%, #059669 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
+    .hero p {
+      margin: 0 auto 16px;
+      color: var(--fg-muted);
+      font-size: 15px;
+      max-width: 600px;
+    }
+    .feature-pills {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .fpill {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .fpill.c-cyan { background: rgba(6, 182, 212, 0.14); color: #22d3ee; border-color: rgba(6, 182, 212, 0.3); }
+    .fpill.c-violet { background: rgba(139, 92, 246, 0.14); color: #a78bfa; border-color: rgba(139, 92, 246, 0.3); }
+    .fpill.c-emerald { background: rgba(16, 185, 129, 0.14); color: #34d399; border-color: rgba(16, 185, 129, 0.3); }
+    .fpill.c-amber { background: rgba(245, 158, 11, 0.14); color: #fbbf24; border-color: rgba(245, 158, 11, 0.3); }
+    .fpill.c-rose { background: rgba(244, 63, 94, 0.14); color: #fb7185; border-color: rgba(244, 63, 94, 0.3); }
+    html[data-theme="light"] .fpill.c-cyan { color: #0e7490; }
+    html[data-theme="light"] .fpill.c-violet { color: #6d28d9; }
+    html[data-theme="light"] .fpill.c-emerald { color: #047857; }
+    html[data-theme="light"] .fpill.c-amber { color: #b45309; }
+    html[data-theme="light"] .fpill.c-rose { color: #be123c; }
+
+    /* Mode Tabs */
+    .tabs {
+      display: inline-flex;
+      padding: 5px;
+      border-radius: 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      margin: 0 auto 22px;
+      gap: 6px;
+    }
+    .tabs-center { display: flex; justify-content: center; }
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      color: var(--fg-muted);
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.18s ease;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 55%, #8b5cf6 100%);
+      color: #fff;
+      box-shadow: 0 8px 20px -4px rgba(59, 130, 246, 0.45);
+    }
+
+    /* Glass Cards */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px);
+    }
+
+    /* Form */
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 170px auto;
+      gap: 12px;
+    }
+    @media (max-width: 680px) { .form-row { grid-template-columns: 1fr; } }
+
+    input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1.5px solid var(--border);
+      color: var(--fg);
+      border-radius: 12px;
+      padding: 13px 15px;
+      font-size: 14.5px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 4px rgba(6, 182, 212, 0.18);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 55%, #8b5cf6 100%);
+      color: #fff;
+      border: 0;
+      border-radius: 12px;
+      padding: 13px 22px;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 10px 24px -6px rgba(59, 130, 246, 0.5);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    .btn-primary:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+    .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+
+    .btn-emerald {
+      background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
+      color: #fff;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 20px -6px rgba(16, 185, 129, 0.45);
+    }
+    .btn-emerald:hover { filter: brightness(1.08); }
+
+    .btn-ghost {
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-ghost:hover { border-color: var(--cyan); }
+
+    .examples {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      font-size: 12.5px;
+      color: var(--fg-muted);
+    }
+    .example-chip {
+      background: rgba(56, 189, 248, 0.1);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    html[data-theme="light"] .example-chip { color: #0284c7; }
+    .example-chip:hover { background: rgba(56, 189, 248, 0.22); }
+
+    /* Score Summary */
+    .score-hero {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 22px;
+      padding-bottom: 22px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+    }
+    @media (max-width: 720px) { .score-hero { grid-template-columns: 1fr; text-align: center; justify-items: center; } }
+
+    .gauge {
+      position: relative;
+      width: 96px;
+      height: 96px;
+      display: grid;
+      place-items: center;
+    }
+    .gauge svg { transform: rotate(-90deg); width: 96px; height: 96px; }
+    .gauge-val {
+      position: absolute;
+      font-size: 24px;
+      font-weight: 850;
+      letter-spacing: -0.03em;
+    }
+    .gauge-sub { font-size: 10px; color: var(--fg-muted); display: block; text-align: center; font-weight: 600; margin-top: -4px; }
+
+    .stat-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .stat-pill {
+      padding: 7px 13px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .stat-pill.pass { background: rgba(16, 185, 129, 0.15); color: #34d399; border-color: rgba(16, 185, 129, 0.35); }
+    .stat-pill.warn { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border-color: rgba(245, 158, 11, 0.35); }
+    .stat-pill.fail { background: rgba(244, 63, 94, 0.15); color: #fb7185; border-color: rgba(244, 63, 94, 0.35); }
+    html[data-theme="light"] .stat-pill.pass { color: #047857; }
+    html[data-theme="light"] .stat-pill.warn { color: #b45309; }
+    html[data-theme="light"] .stat-pill.fail { color: #be123c; }
+
+    /* Check Grid */
+    .check-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 760px) { .check-grid { grid-template-columns: 1fr; } }
+
+    .check-item {
+      border-radius: 13px;
+      padding: 14px 16px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--emerald);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .check-item.warn { border-left-color: var(--amber); background: rgba(245, 158, 11, 0.05); }
+    .check-item.fail { border-left-color: var(--rose); background: rgba(244, 63, 94, 0.07); }
+
+    .check-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .check-title { font-weight: 700; font-size: 14px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .badge.pass { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+    .badge.warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .badge.fail { background: rgba(244, 63, 94, 0.18); color: #fb7185; }
+    html[data-theme="light"] .badge.pass { color: #047857; }
+    html[data-theme="light"] .badge.warn { color: #b45309; }
+    html[data-theme="light"] .badge.fail { color: #be123c; }
+
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--fg-muted);
+      word-break: break-word;
+    }
+    .hint {
+      font-size: 12px;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 8px;
+      padding: 6px 10px;
+      margin-top: 2px;
+    }
+    html[data-theme="light"] .hint { color: #0369a1; }
+
+    /* Live SMTP Inbox */
+    .inbox-addr-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.14), rgba(139, 92, 246, 0.14));
+      border: 1.5px solid rgba(56, 189, 248, 0.35);
+      margin-top: 16px;
+    }
+    .inbox-email {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: #22d3ee;
+      user-select: all;
+      word-break: break-all;
+    }
+    html[data-theme="light"] .inbox-email { color: #0369a1; }
+
+    .pulse-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+    }
+    .pulse-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--cyan);
+      display: inline-block;
+      margin-right: 8px;
+      animation: pulse 1.6s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.7); }
+      70% { box-shadow: 0 0 0 10px rgba(6, 182, 212, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0); }
+    }
+
+    .warn-banner {
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fbbf24;
+      font-size: 13px;
+      margin-bottom: 16px;
+    }
+    html[data-theme="light"] .warn-banner { color: #92400e; }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    @media (max-width: 680px) { .kv-grid { grid-template-columns: 1fr; } }
+    .kv-card {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+    }
+    .kv-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--fg-muted); font-weight: 700; }
+    .kv-val { font-size: 13.5px; font-weight: 600; margin-top: 3px; word-break: break-word; }
+
+    details {
+      margin-top: 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: var(--bg-input);
+    }
+    summary { cursor: pointer; font-weight: 700; font-size: 13px; color: var(--cyan); }
+    pre {
+      margin: 10px 0 0;
+      overflow-x: auto;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 11.5px;
+      color: var(--fg-muted);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 40px;
+      font-size: 12.5px;
+      color: var(--fg-muted);
+    }
+    footer a { color: var(--cyan); text-decoration: none; font-weight: 600; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <header>
-      <div class="brand">
-        <span>RivoCP Check</span>
-        <span class="pill">check.rivocp.com</span>
+    <nav class="topbar">
+      <a class="brand" href="/">
+        <div class="logo-mark">R✓</div>
+        <div>
+          <span class="brand-title">RivoCP Check</span>
+          <span class="brand-sub">check.rivocp.com</span>
+        </div>
+      </a>
+      <div class="nav-right">
+        <div id="healthChip" class="status-chip">
+          <span id="healthDot" class="dot"></span>
+          <span id="healthText">Checking service...</span>
+        </div>
+        <button id="themeToggle" class="icon-btn" type="button">☀️ Light</button>
       </div>
-      <div class="muted">Free Open-Source Mail, DNS, TLS &amp; Blacklist Inspector</div>
-    </header>
+    </nav>
 
-    <div class="card">
-      <form id="checkForm" class="form-row">
-        <input id="domainInput" type="text" placeholder="Enter domain (e.g. lechner-widmann.eu)" required />
-        <input id="selectorInput" type="text" value="default" placeholder="DKIM selector" />
-        <button id="runBtn" type="submit">Run Full Audit</button>
-      </form>
-      <p class="muted" style="margin:10px 0 0;">
-        Checks MX, SPF, DKIM (RSA bits), DMARC, rDNS/PTR, MTA-STS (DNS + HTTPS), TLS-RPT, 8 DNSBL blacklists, TLS 1.3 &amp; HTTP/3 security headers.
-      </p>
+    <section class="hero">
+      <h1>Instant Mail, DNS &amp; TLS Deliverability Inspector</h1>
+      <p>Zero-cost, open-source diagnostics for MX, SPF, DKIM, DMARC, rDNS, MTA-STS, TLS-RPT, 8 DNSBL blacklists, TLS 1.3 &amp; live outgoing SMTP tests.</p>
+      <div class="feature-pills">
+        <span class="fpill c-cyan">MX &amp; SPF</span>
+        <span class="fpill c-violet">DKIM Bit-Length</span>
+        <span class="fpill c-emerald">DMARC &amp; MTA-STS</span>
+        <span class="fpill c-amber">8× DNSBL Blacklists</span>
+        <span class="fpill c-rose">Live SMTP Test Inbox</span>
+      </div>
+    </section>
+
+    <div class="tabs-center">
+      <div class="tabs" role="tablist">
+        <button id="tabDomain" class="tab-btn active" type="button">🔍 Domain &amp; DNS Audit</button>
+        <button id="tabSmtp" class="tab-btn" type="button">✉️ Live SMTP Test Inbox</button>
+      </div>
     </div>
 
-    <div id="resultCard" class="card" style="display:none;"></div>
-
-    <div class="card">
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-        <div>
-          <strong>Live SMTP Test Inbox</strong>
-          <div class="muted">Generate a disposable inbox to verify live outgoing SPF, DKIM, rDNS &amp; HELO delivery.</div>
+    <!-- TAB 1: DOMAIN AUDIT -->
+    <div id="panelDomain">
+      <div class="card">
+        <form id="checkForm" class="form-row">
+          <input id="domainInput" type="text" placeholder="Enter domain (e.g. lechner-widmann.eu)" required />
+          <input id="selectorInput" type="text" value="default" placeholder="DKIM selector" />
+          <button id="runBtn" class="btn-primary" type="submit">Run Full Audit →</button>
+        </form>
+        <div class="examples">
+          <span>Quick test:</span>
+          <button type="button" class="example-chip" data-domain="lechner-widmann.eu">lechner-widmann.eu</button>
+          <button type="button" class="example-chip" data-domain="goover.email">goover.email</button>
+          <button type="button" class="example-chip" data-domain="rivocp.com">rivocp.com</button>
         </div>
-        <button id="smtpBtn" class="secondary" type="button">Create Test Inbox</button>
       </div>
-      <div id="smtpBox" style="display:none;margin-top:14px;padding:12px;border-radius:8px;background:var(--bg);border:1px solid var(--border);"></div>
+
+      <div id="resultCard" class="card hidden"></div>
+    </div>
+
+    <!-- TAB 2: LIVE SMTP TEST INBOX -->
+    <div id="panelSmtp" class="hidden">
+      <div class="card">
+        <div id="smtpDisabledWarn" class="warn-banner hidden">
+          ⚠️ <strong>Live SMTP Port 25 is currently offline on this node.</strong> Domain &amp; DNS Audits work 100% live; to receive test emails on <code>@check.rivocp.com</code>, enable <code>SMTP_ADDR=:2525</code> and map host port <code>25 → 2525</code> + MX DNS record.
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
+          <div>
+            <h2 style="margin:0 0 4px;font-size:20px;">Live SMTP Deliverability Test</h2>
+            <div style="color:var(--fg-muted);font-size:13.5px;">
+              Generate a one-time address, send an email from your mail server, and watch the live SPF, DKIM, rDNS &amp; HELO analysis appear automatically.
+            </div>
+          </div>
+          <button id="smtpBtn" class="btn-primary" type="button">✨ Create Test Inbox</button>
+        </div>
+
+        <div id="smtpActiveBox" class="hidden">
+          <div class="inbox-addr-bar">
+            <div>
+              <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:0.05em;color:var(--fg-muted);font-weight:700;">Send your test email to</div>
+              <div id="smtpEmailText" class="inbox-email"></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="copyEmailBtn" class="btn-emerald" type="button">📋 Copy Address</button>
+              <button id="pollNowBtn" class="btn-ghost" type="button">🔄 Check Now</button>
+            </div>
+          </div>
+
+          <div id="smtpWaitingBar" class="pulse-bar">
+            <div style="display:flex;align-items:center;font-size:13.5px;font-weight:600;">
+              <span class="pulse-dot"></span>
+              <span id="smtpStatusMsg">Listening for incoming email (auto-checking every 2s)...</span>
+            </div>
+            <span id="smtpCountdown" class="mono"></span>
+          </div>
+
+          <div id="smtpResultBox" class="hidden" style="margin-top:18px;"></div>
+        </div>
+      </div>
     </div>
 
     <footer>
-      Powered by <a href="https://github.com/RivoCP/check" target="_blank" rel="noopener">RivoCP Check</a> (AGPL-3.0) · Free JSON API: <code>GET /api/v1/check/domain?domain=example.com</code>
+      Powered by <a href="https://github.com/RivoCP/check" target="_blank" rel="noopener">RivoCP Check</a> (AGPL-3.0) ·
+      Free JSON API: <code>GET /api/v1/check/domain?domain=example.com</code>
     </footer>
   </div>
 
   <script>
-    const form = document.getElementById('checkForm');
-    const resultCard = document.getElementById('resultCard');
-    const runBtn = document.getElementById('runBtn');
+    const html = document.documentElement;
+    const themeToggle = document.getElementById('themeToggle');
+    const savedTheme = localStorage.getItem('rivocp-check-theme') || 'dark';
+    function applyTheme(t) {
+      html.setAttribute('data-theme', t);
+      themeToggle.textContent = t === 'dark' ? '☀️ Light' : '🌙 Dark';
+      localStorage.setItem('rivocp-check-theme', t);
+    }
+    applyTheme(savedTheme);
+    themeToggle.addEventListener('click', () => applyTheme(html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
+
+    // Tabs
+    const tabDomain = document.getElementById('tabDomain');
+    const tabSmtp = document.getElementById('tabSmtp');
+    const panelDomain = document.getElementById('panelDomain');
+    const panelSmtp = document.getElementById('panelSmtp');
+    function switchTab(name) {
+      const isDom = name === 'domain';
+      tabDomain.classList.toggle('active', isDom);
+      tabSmtp.classList.toggle('active', !isDom);
+      panelDomain.classList.toggle('hidden', !isDom);
+      panelSmtp.classList.toggle('hidden', isDom);
+    }
+    tabDomain.addEventListener('click', () => switchTab('domain'));
+    tabSmtp.addEventListener('click', () => switchTab('smtp'));
 
     function esc(s) {
       return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     }
 
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const domain = document.getElementById('domainInput').value.trim();
-      const selector = document.getElementById('selectorInput').value.trim() || 'default';
-      if (!domain) return;
+    // Health check on load
+    (async () => {
+      try {
+        const res = await fetch('/api/v1/health');
+        const h = await res.json();
+        const dot = document.getElementById('healthDot');
+        const text = document.getElementById('healthText');
+        if (h.smtp_enabled) {
+          dot.className = 'dot';
+          text.textContent = 'DNS + Live SMTP Active';
+        } else {
+          dot.className = 'dot amber';
+          text.textContent = 'DNS Audit Online · SMTP Port 25 Offline';
+          document.getElementById('smtpDisabledWarn').classList.remove('hidden');
+        }
+      } catch {
+        document.getElementById('healthText').textContent = 'Service Online';
+      }
+    })();
+
+    // Domain Audit
+    const form = document.getElementById('checkForm');
+    const resultCard = document.getElementById('resultCard');
+    const runBtn = document.getElementById('runBtn');
+
+    async function runDomainAudit(domain, selector) {
+      document.getElementById('domainInput').value = domain;
+      document.getElementById('selectorInput').value = selector || 'default';
+      switchTab('domain');
       runBtn.disabled = true;
-      runBtn.textContent = 'Checking...';
-      resultCard.style.display = 'block';
-      resultCard.innerHTML = '<div class="muted">Running 10 live checks in parallel...</div>';
+      runBtn.textContent = 'Inspecting...';
+      resultCard.classList.remove('hidden');
+      resultCard.innerHTML = '<div style="text-align:center;padding:24px;color:var(--fg-muted);font-weight:600;">⚡ Running 10 live DNS, TLS &amp; Blacklist checks in parallel...</div>';
 
       try {
-        const res = await fetch(`/api/v1/check/domain?domain=${encodeURIComponent(domain)}&selector=${encodeURIComponent(selector)}`);
+        const res = await fetch(`/api/v1/check/domain?domain=${encodeURIComponent(domain)}&selector=${encodeURIComponent(selector || 'default')}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Audit failed');
 
-        const tone = data.score >= 8.5 ? 'pass' : (data.score >= 6.5 ? 'warn' : 'fail');
-        const rows = (data.checks || []).map(c => `
-          <tr>
-            <td style="font-weight:600;white-space:nowrap;">${esc(c.label)}</td>
-            <td>
-              <div class="mono">${esc(c.detail)}</div>
-              ${c.hint ? `<div class="hint">→ ${esc(c.hint)}</div>` : ''}
-            </td>
-            <td style="text-align:right;white-space:nowrap;"><span class="badge ${esc(c.status)}">${esc(c.status)}</span></td>
-          </tr>`).join('');
+        const score = Number(data.score || 0);
+        const strokeColor = score >= 8.5 ? '#10b981' : (score >= 6.5 ? '#f59e0b' : '#f43f5e');
+        const tone = score >= 8.5 ? 'pass' : (score >= 6.5 ? 'warn' : 'fail');
+        const circ = 2 * Math.PI * 40;
+        const dashOffset = circ * (1 - Math.max(0, Math.min(10, score)) / 10);
+
+        const cards = (data.checks || []).map(c => `
+          <div class="check-item ${esc(c.status)}">
+            <div class="check-head">
+              <span class="check-title">${esc(c.label)}</span>
+              <span class="badge ${esc(c.status)}">${esc(c.status)}</span>
+            </div>
+            <div class="mono">${esc(c.detail)}</div>
+            ${c.hint ? `<div class="hint">💡 ${esc(c.hint)}</div>` : ''}
+          </div>`).join('');
 
         resultCard.innerHTML = `
-          <div class="score-bar">
-            <div>
-              <div class="score-big">${data.score.toFixed(1)} / 10 <span class="badge ${tone}" style="vertical-align:middle;margin-left:6px;">Grade ${esc(data.grade)}</span></div>
-              <div class="muted" style="margin-top:4px;">${esc(data.domain)} · Checked in ${esc(data.duration)} · IPv4: ${esc((data.ipv4 || []).join(', ') || '—')}</div>
+          <div class="score-hero">
+            <div class="gauge">
+              <svg viewBox="0 0 96 96">
+                <circle cx="48" cy="48" r="40" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="8"></circle>
+                <circle cx="48" cy="48" r="40" fill="none" stroke="${strokeColor}" stroke-width="8" stroke-linecap="round"
+                  stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}"></circle>
+              </svg>
+              <div class="gauge-val" style="color:${strokeColor};">${score.toFixed(1)}<span class="gauge-sub">/ 10</span></div>
             </div>
-            <div style="display:flex;gap:6px;">
-              <span class="badge pass">${data.passed} PASS</span>
-              ${data.warnings ? `<span class="badge warn">${data.warnings} WARN</span>` : ''}
-              ${data.failed ? `<span class="badge fail">${data.failed} FAIL</span>` : ''}
+            <div>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <span style="font-size:22px;font-weight:800;letter-spacing:-0.02em;">${esc(data.domain)}</span>
+                <span class="stat-pill ${tone}">Grade ${esc(data.grade)}</span>
+              </div>
+              <div class="mono" style="margin-top:6px;">Checked in ${esc(data.duration)} · IPv4: ${esc((data.ipv4 || []).join(', ') || '—')}</div>
+            </div>
+            <div class="stat-row">
+              <span class="stat-pill pass">✓ ${data.passed} PASS</span>
+              ${data.warnings ? `<span class="stat-pill warn">⚠ ${data.warnings} WARN</span>` : ''}
+              ${data.failed ? `<span class="stat-pill fail">✗ ${data.failed} FAIL</span>` : ''}
             </div>
           </div>
-          <table><tbody>${rows}</tbody></table>`;
+          <div class="check-grid">${cards}</div>`;
       } catch (err) {
-        resultCard.innerHTML = `<div class="badge fail">Error</div> <span class="muted">${esc(err.message)}</span>`;
+        resultCard.innerHTML = `<div class="stat-pill fail" style="display:inline-block;">Error: ${esc(err.message)}</div>`;
       } finally {
         runBtn.disabled = false;
-        runBtn.textContent = 'Run Full Audit';
+        runBtn.textContent = 'Run Full Audit →';
       }
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const domain = document.getElementById('domainInput').value.trim();
+      const selector = document.getElementById('selectorInput').value.trim() || 'default';
+      if (domain) runDomainAudit(domain, selector);
     });
 
+    document.querySelectorAll('.example-chip').forEach(btn => {
+      btn.addEventListener('click', () => runDomainAudit(btn.dataset.domain, 'default'));
+    });
+
+    // Live SMTP Test Inbox + Auto-Polling
+    let currentSession = null;
+    let pollTimer = null;
+    let countdownTimer = null;
+
+    function stopPolling() {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+    }
+
+    function renderSmtpResult(s) {
+      const box = document.getElementById('smtpResultBox');
+      const waitBar = document.getElementById('smtpWaitingBar');
+      waitBar.classList.add('hidden');
+      box.classList.remove('hidden');
+
+      const ptrMatch = s.peer_ptr && s.helo && s.peer_ptr.toLowerCase() === s.helo.toLowerCase();
+      const senderDomain = (s.mail_from || '').includes('@') ? s.mail_from.split('@')[1] : '';
+
+      box.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:14px 16px;border-radius:12px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.38);">
+          <div style="font-weight:800;color:#34d399;font-size:15px;">🎉 Test email received &amp; analyzed!</div>
+          ${senderDomain ? `<button type="button" class="btn-emerald" id="auditSenderBtn">🔍 Run Full DNS Audit for ${esc(senderDomain)}</button>` : ''}
+        </div>
+        <div class="kv-grid">
+          <div class="kv-card"><div class="kv-label">MAIL FROM</div><div class="kv-val mono">${esc(s.mail_from || '—')}</div></div>
+          <div class="kv-card"><div class="kv-label">Subject</div><div class="kv-val">${esc(s.subject || '(no subject)')}</div></div>
+          <div class="kv-card"><div class="kv-label">Sending IP &amp; rDNS (PTR)</div><div class="kv-val mono">${esc(s.peer_ip || '—')} · ${esc(s.peer_ptr || 'No PTR')} ${ptrMatch ? '<span class="badge pass">PTR = HELO</span>' : '<span class="badge warn">Check PTR</span>'}</div></div>
+          <div class="kv-card"><div class="kv-label">SMTP HELO / EHLO</div><div class="kv-val mono">${esc(s.helo || '—')}</div></div>
+          <div class="kv-card"><div class="kv-label">DKIM Signature Header</div><div class="kv-val">${s.has_dkim ? `<span class="badge pass">Signed</span> <span class="mono">d=${esc(s.dkim_domain || '?')}</span>` : '<span class="badge fail">No DKIM-Signature</span>'}</div></div>
+          <div class="kv-card"><div class="kv-label">Received At (UTC)</div><div class="kv-val mono">${esc(s.received_at || '—')}</div></div>
+        </div>
+        <details>
+          <summary>View Raw Email Headers</summary>
+          <pre>${esc(s.raw_headers || '')}</pre>
+        </details>`;
+
+      const auditBtn = document.getElementById('auditSenderBtn');
+      if (auditBtn && senderDomain) {
+        auditBtn.addEventListener('click', () => runDomainAudit(senderDomain, 'default'));
+      }
+    }
+
+    async function pollSessionOnce() {
+      if (!currentSession) return;
+      try {
+        const res = await fetch(`/api/v1/mailtest/session/${encodeURIComponent(currentSession.id)}`);
+        if (!res.ok) {
+          stopPolling();
+          document.getElementById('smtpStatusMsg').textContent = 'Session expired. Create a new test inbox.';
+          return;
+        }
+        const s = await res.json();
+        if (s.received) {
+          stopPolling();
+          renderSmtpResult(s);
+        }
+      } catch {}
+    }
+
     document.getElementById('smtpBtn').addEventListener('click', async () => {
-      const box = document.getElementById('smtpBox');
-      box.style.display = 'block';
-      box.innerHTML = '<span class="muted">Creating disposable inbox...</span>';
+      stopPolling();
+      const btn = document.getElementById('smtpBtn');
+      btn.disabled = true;
+      btn.textContent = 'Creating...';
       try {
         const res = await fetch('/api/v1/mailtest/session', { method: 'POST' });
         const s = await res.json();
-        box.innerHTML = `<div>Send a test email to: <code style="color:#34d399;user-select:all;">${esc(s.address)}</code></div>
-          <div class="muted" style="margin-top:6px;">API Poll URL: <code>/api/v1/mailtest/session/${esc(s.id)}</code> (expires in 30 min)</div>`;
+        currentSession = s;
+
+        document.getElementById('smtpActiveBox').classList.remove('hidden');
+        document.getElementById('smtpWaitingBar').classList.remove('hidden');
+        document.getElementById('smtpResultBox').classList.add('hidden');
+        document.getElementById('smtpEmailText').textContent = s.address;
+        document.getElementById('smtpStatusMsg').textContent = 'Listening for incoming email (auto-checking every 2s)...';
+
+        const expMs = new Date(s.expires_at).getTime();
+        const updateTimer = () => {
+          const left = Math.max(0, Math.floor((expMs - Date.now()) / 1000));
+          const m = String(Math.floor(left / 60)).padStart(2, '0');
+          const sec = String(left % 60).padStart(2, '0');
+          document.getElementById('smtpCountdown').textContent = `Expires in ${m}:${sec}`;
+        };
+        updateTimer();
+        countdownTimer = setInterval(updateTimer, 1000);
+        pollTimer = setInterval(pollSessionOnce, 2000);
       } catch (err) {
-        box.innerHTML = `<span class="muted">Failed: ${esc(err.message)}</span>`;
+        alert('Failed to create session: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ New Test Inbox';
       }
     });
+
+    document.getElementById('copyEmailBtn').addEventListener('click', async () => {
+      if (!currentSession) return;
+      await navigator.clipboard.writeText(currentSession.address);
+      const b = document.getElementById('copyEmailBtn');
+      b.textContent = '✓ Copied!';
+      setTimeout(() => b.textContent = '📋 Copy Address', 1800);
+    });
+
+    document.getElementById('pollNowBtn').addEventListener('click', pollSessionOnce);
   </script>
 </body>
 </html>
