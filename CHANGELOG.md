@@ -6,7 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- **Full 20-Point Mail & Website Security Inspector (`internal/checker/checker.go`, `cmd/rivocp-check/web/index.html`):**
+  - **12 E-Mail & Deliverability Checks:** Added live **Mail-TLS / STARTTLS (Port 25)** handshake verification, **DANE / TLSA (RFC 7672)** cryptographic SHA-256 SPKI hash verification against the live STARTTLS certificate + DNSSEC `AD` validation, **DNSSEC Validation**, **BIMI (`default._bimi`)**, **Forward-Confirmed rDNS (FCrDNS)**, duplicate DMARC detection, and MTA-STS mode (`testing` vs `enforce`) reporting.
+  - **8 Website, TLS & Security Checks:** Added **DNS A / AAAA (IPv4 & IPv6 Dual-Stack)**, **HTTPS / TLS Certificate** (TLS version, key algorithm ECDSA/RSA, cipher suite, issuer, days valid), **HTTP → HTTPS Redirect (Port 80)**, **HTTP/2 & HTTP/3 (QUIC)**, **HSTS (`max-age`)**, **Security Headers (CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy)**, **CAA Record (RFC 8659)**, and **Compression (`br`/`zstd`/`gzip`) & TTFB** — each with actionable improvement hints.
+  - **Separated Mail & Website UI Sections + Filter Bar:** Split the report into dedicated **E-Mail & Deliverability (12)** and **Website, TLS & Security (8)** sections with per-category sub-scores/grades and 1-click filters (`Alle`, `Tipps & Probleme`, `Nur E-Mail`, `Nur Website`).
+
 ### Changed
+- **Go 1.27 Toolchain (`go.mod`, `Dockerfile`):** Upgraded `RivoCP/check` to **Go 1.27** (`golang:1.27-trixie` builder).
 - **Vibrant Modern Web UI & Auto-Polling Live SMTP Inbox (`cmd/rivocp-check/web/index.html`):**
   - Redesigned the web interface with a colorful aurora dark/light theme (cyan, violet, emerald, amber, and rose accents), animated SVG circular score gauge, 2-column color-coded audit cards, quick-test chips, and Light/Dark switcher.
   - Added automatic 2-second live polling, 1-click Copy Address, live countdown timer, SMTP health status indicator, and a full interactive Incoming Email Analysis Report (MAIL FROM, Subject, IP/rDNS/PTR match, HELO, DKIM signature, raw headers, and 1-click sender domain DNS audit).

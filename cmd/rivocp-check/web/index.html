@@ -389,6 +389,49 @@
     }
     .check-item.warn { border-left-color: var(--amber); background: rgba(245, 158, 11, 0.05); }
     .check-item.fail { border-left-color: var(--rose); background: rgba(244, 63, 94, 0.07); }
+    .check-item.info { border-left-color: var(--cyan); background: rgba(6, 182, 212, 0.05); }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 22px 0 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .section-title {
+      font-size: 16.5px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .filter-btn {
+      background: var(--bg-input);
+      color: var(--fg-muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .filter-btn.active {
+      background: linear-gradient(135deg, #06b6d4, #3b82f6);
+      color: #fff;
+      border-color: transparent;
+    }
 
     .check-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .check-title { font-weight: 700; font-size: 14px; }
@@ -405,9 +448,11 @@
     .badge.pass { background: rgba(16, 185, 129, 0.16); color: #34d399; }
     .badge.warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
     .badge.fail { background: rgba(244, 63, 94, 0.18); color: #fb7185; }
+    .badge.info { background: rgba(6, 182, 212, 0.18); color: #22d3ee; }
     html[data-theme="light"] .badge.pass { color: #047857; }
     html[data-theme="light"] .badge.warn { color: #b45309; }
     html[data-theme="light"] .badge.fail { color: #be123c; }
+    html[data-theme="light"] .badge.info { color: #0e7490; }
 
     .mono {
       font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -551,14 +596,14 @@
     </nav>
 
     <section class="hero">
-      <h1>Instant Mail, DNS &amp; TLS Deliverability Inspector</h1>
-      <p>Zero-cost, open-source diagnostics for MX, SPF, DKIM, DMARC, rDNS, MTA-STS, TLS-RPT, 8 DNSBL blacklists, TLS 1.3 &amp; live outgoing SMTP tests.</p>
+      <h1>Instant Mail, DNS &amp; Website Security Inspector</h1>
+      <p>20 live diagnostics in parallel: MX, SPF, DKIM, DMARC, FCrDNS, Mail-TLS (STARTTLS), DANE/TLSA, MTA-STS, TLS-RPT, DNSSEC, BIMI, 8× DNSBL, IPv6, TLS 1.3, HTTP/2 &amp; HTTP/3, HSTS, Security Headers, CAA &amp; Live SMTP Test Inbox.</p>
       <div class="feature-pills">
-        <span class="fpill c-cyan">MX &amp; SPF</span>
-        <span class="fpill c-violet">DKIM Bit-Length</span>
-        <span class="fpill c-emerald">DMARC &amp; MTA-STS</span>
-        <span class="fpill c-amber">8× DNSBL Blacklists</span>
-        <span class="fpill c-rose">Live SMTP Test Inbox</span>
+        <span class="fpill c-cyan">SPF · DKIM · DMARC</span>
+        <span class="fpill c-violet">Mail-TLS · DANE · DNSSEC</span>
+        <span class="fpill c-emerald">MTA-STS · TLS-RPT · BIMI</span>
+        <span class="fpill c-amber">HTTP/3 · HSTS · CSP · CAA</span>
+        <span class="fpill c-rose">8× DNSBL &amp; Live SMTP</span>
       </div>
     </section>
 
@@ -691,6 +736,109 @@
     const resultCard = document.getElementById('resultCard');
     const runBtn = document.getElementById('runBtn');
 
+    let lastAuditData = null;
+    let activeFilter = 'all';
+
+    function renderCheckCards(list) {
+      if (!list.length) {
+        return '<div class="mono" style="padding:12px 0;">Keine Einträge für diesen Filter.</div>';
+      }
+      return '<div class="check-grid">' + list.map(c => `
+        <div class="check-item ${esc(c.status)}">
+          <div class="check-head">
+            <span class="check-title">${esc(c.label)}</span>
+            <span class="badge ${esc(c.status)}">${esc(c.status)}</span>
+          </div>
+          <div class="mono">${esc(c.detail)}</div>
+          ${c.hint ? `<div class="hint">💡 ${esc(c.hint)}</div>` : ''}
+        </div>`).join('') + '</div>';
+    }
+
+    function renderAuditReport(data, filter) {
+      activeFilter = filter || 'all';
+      const score = Number(data.score || 0);
+      const strokeColor = score >= 8.5 ? '#10b981' : (score >= 6.5 ? '#f59e0b' : '#f43f5e');
+      const tone = score >= 8.5 ? 'pass' : (score >= 6.5 ? 'warn' : 'fail');
+      const circ = 2 * Math.PI * 40;
+      const dashOffset = circ * (1 - Math.max(0, Math.min(10, score)) / 10);
+
+      const allChecks = data.checks || [];
+      const matches = (c) => {
+        if (activeFilter === 'issues') return c.status === 'fail' || c.status === 'warn' || Boolean(c.hint);
+        return true;
+      };
+      const mailChecks = allChecks.filter(c => c.category === 'mail' && matches(c));
+      const webChecks = allChecks.filter(c => c.category === 'web' && matches(c));
+      const issueCount = allChecks.filter(c => c.status === 'fail' || c.status === 'warn' || Boolean(c.hint)).length;
+
+      const mailSum = data.mail || { score: 0, grade: '—', passed: 0, warnings: 0, failed: 0 };
+      const webSum = data.web || { score: 0, grade: '—', passed: 0, warnings: 0, failed: 0 };
+      const sumTone = (s) => s >= 8.5 ? 'pass' : (s >= 6.5 ? 'warn' : 'fail');
+
+      let sectionsHtml = '';
+      if (activeFilter === 'all' || activeFilter === 'mail' || activeFilter === 'issues') {
+        sectionsHtml += `
+          <div class="section-head">
+            <div class="section-title">✉️ E-Mail &amp; Deliverability <span class="badge ${sumTone(mailSum.score)}">${Number(mailSum.score).toFixed(1)} / 10 (${esc(mailSum.grade)})</span></div>
+            <div class="stat-row">
+              <span class="badge pass">✓ ${mailSum.passed} PASS</span>
+              ${mailSum.warnings ? `<span class="badge warn">⚠ ${mailSum.warnings} WARN</span>` : ''}
+              ${mailSum.failed ? `<span class="badge fail">✗ ${mailSum.failed} FAIL</span>` : ''}
+            </div>
+          </div>
+          ${renderCheckCards(mailChecks)}`;
+      }
+      if (activeFilter === 'all' || activeFilter === 'web' || activeFilter === 'issues') {
+        sectionsHtml += `
+          <div class="section-head">
+            <div class="section-title">🌐 Website, TLS &amp; Security <span class="badge ${sumTone(webSum.score)}">${Number(webSum.score).toFixed(1)} / 10 (${esc(webSum.grade)})</span></div>
+            <div class="stat-row">
+              <span class="badge pass">✓ ${webSum.passed} PASS</span>
+              ${webSum.warnings ? `<span class="badge warn">⚠ ${webSum.warnings} WARN</span>` : ''}
+              ${webSum.failed ? `<span class="badge fail">✗ ${webSum.failed} FAIL</span>` : ''}
+            </div>
+          </div>
+          ${renderCheckCards(webChecks)}`;
+      }
+
+      resultCard.innerHTML = `
+        <div class="score-hero">
+          <div class="gauge">
+            <svg viewBox="0 0 96 96">
+              <circle cx="48" cy="48" r="40" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="8"></circle>
+              <circle cx="48" cy="48" r="40" fill="none" stroke="${strokeColor}" stroke-width="8" stroke-linecap="round"
+                stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}"></circle>
+            </svg>
+            <div class="gauge-val" style="color:${strokeColor};">${score.toFixed(1)}<span class="gauge-sub">/ 10</span></div>
+          </div>
+          <div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span style="font-size:22px;font-weight:800;letter-spacing:-0.02em;">${esc(data.domain)}</span>
+              <span class="stat-pill ${tone}">Grade ${esc(data.grade)}</span>
+            </div>
+            <div class="mono" style="margin-top:6px;">
+              Checked in ${esc(data.duration)} · IPv4: ${esc((data.ipv4 || []).join(', ') || '—')}${(data.ipv6 && data.ipv6.length) ? ' · IPv6: ' + esc(data.ipv6.join(', ')) : ''}
+            </div>
+          </div>
+          <div class="stat-row">
+            <span class="stat-pill pass">✓ ${data.passed} PASS</span>
+            ${data.warnings ? `<span class="stat-pill warn">⚠ ${data.warnings} WARN</span>` : ''}
+            ${data.failed ? `<span class="stat-pill fail">✗ ${data.failed} FAIL</span>` : ''}
+          </div>
+        </div>
+        <div class="filter-bar">
+          <button type="button" class="filter-btn ${activeFilter === 'all' ? 'active' : ''}" data-filter="all">Alle (${allChecks.length})</button>
+          <button type="button" class="filter-btn ${activeFilter === 'issues' ? 'active' : ''}" data-filter="issues">💡 Tipps &amp; Probleme (${issueCount})</button>
+          <button type="button" class="filter-btn ${activeFilter === 'mail' ? 'active' : ''}" data-filter="mail">✉️ Nur E-Mail (12)</button>
+          <button type="button" class="filter-btn ${activeFilter === 'web' ? 'active' : ''}" data-filter="web">🌐 Nur Website (8)</button>
+        </div>
+        ${sectionsHtml}`;
+
+      resultCard.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => renderAuditReport(lastAuditData, btn.dataset.filter));
+      });
+    }
+
     async function runDomainAudit(domain, selector) {
       document.getElementById('domainInput').value = domain;
       document.getElementById('selectorInput').value = selector || 'default';
@@ -698,53 +846,14 @@
       runBtn.disabled = true;
       runBtn.textContent = 'Inspecting...';
       resultCard.classList.remove('hidden');
-      resultCard.innerHTML = '<div style="text-align:center;padding:24px;color:var(--fg-muted);font-weight:600;">⚡ Running 10 live DNS, TLS &amp; Blacklist checks in parallel...</div>';
+      resultCard.innerHTML = '<div style="text-align:center;padding:24px;color:var(--fg-muted);font-weight:600;">⚡ Running 20 live Mail, DNS, DANE, TLS &amp; Security checks in parallel...</div>';
 
       try {
         const res = await fetch(`/api/v1/check/domain?domain=${encodeURIComponent(domain)}&selector=${encodeURIComponent(selector || 'default')}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Audit failed');
-
-        const score = Number(data.score || 0);
-        const strokeColor = score >= 8.5 ? '#10b981' : (score >= 6.5 ? '#f59e0b' : '#f43f5e');
-        const tone = score >= 8.5 ? 'pass' : (score >= 6.5 ? 'warn' : 'fail');
-        const circ = 2 * Math.PI * 40;
-        const dashOffset = circ * (1 - Math.max(0, Math.min(10, score)) / 10);
-
-        const cards = (data.checks || []).map(c => `
-          <div class="check-item ${esc(c.status)}">
-            <div class="check-head">
-              <span class="check-title">${esc(c.label)}</span>
-              <span class="badge ${esc(c.status)}">${esc(c.status)}</span>
-            </div>
-            <div class="mono">${esc(c.detail)}</div>
-            ${c.hint ? `<div class="hint">💡 ${esc(c.hint)}</div>` : ''}
-          </div>`).join('');
-
-        resultCard.innerHTML = `
-          <div class="score-hero">
-            <div class="gauge">
-              <svg viewBox="0 0 96 96">
-                <circle cx="48" cy="48" r="40" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="8"></circle>
-                <circle cx="48" cy="48" r="40" fill="none" stroke="${strokeColor}" stroke-width="8" stroke-linecap="round"
-                  stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}"></circle>
-              </svg>
-              <div class="gauge-val" style="color:${strokeColor};">${score.toFixed(1)}<span class="gauge-sub">/ 10</span></div>
-            </div>
-            <div>
-              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <span style="font-size:22px;font-weight:800;letter-spacing:-0.02em;">${esc(data.domain)}</span>
-                <span class="stat-pill ${tone}">Grade ${esc(data.grade)}</span>
-              </div>
-              <div class="mono" style="margin-top:6px;">Checked in ${esc(data.duration)} · IPv4: ${esc((data.ipv4 || []).join(', ') || '—')}</div>
-            </div>
-            <div class="stat-row">
-              <span class="stat-pill pass">✓ ${data.passed} PASS</span>
-              ${data.warnings ? `<span class="stat-pill warn">⚠ ${data.warnings} WARN</span>` : ''}
-              ${data.failed ? `<span class="stat-pill fail">✗ ${data.failed} FAIL</span>` : ''}
-            </div>
-          </div>
-          <div class="check-grid">${cards}</div>`;
+        lastAuditData = data;
+        renderAuditReport(data, 'all');
       } catch (err) {
         resultCard.innerHTML = `<div class="stat-pill fail" style="display:inline-block;">Error: ${esc(err.message)}</div>`;
       } finally {
