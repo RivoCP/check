@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - **Strictly Separated Mail Check & Website Check (`internal/checker/checker.go`, `cmd/rivocp-check/main.go`, `web/index.html`):**
   - Added dedicated `/api/v1/check/mail` (`mode=mail`, 12 Mail checks only) and `/api/v1/check/web` (`mode=web`, 8 Website checks only) endpoints while keeping `/api/v1/check/domain` backwards-compatible.
+  - Replaced the uneven 2-column card grid with a clean, single-column status-grouped audit list (**Critical / Warnings / Passed / Optional**) with collapsible long DNS records (e.g. CAA) for instant scannability.
   - Split the UI into 3 strictly separate top-level tabs (**✉️ E-Mail-Check**, **🌐 Webseiten-Check**, **📬 Live SMTP Test Inbox**) with independent forms, scores, grades, and quick-test chips so Mail-only and Website-only domains never penalize each other's scores.
 - **Go 1.27 Toolchain (`go.mod`, `Dockerfile`):** Upgraded `RivoCP/check` to **Go 1.27** (`golang:1.27-trixie` builder).
 - **Vibrant Modern Web UI & Auto-Polling Live SMTP Inbox (`cmd/rivocp-check/web/index.html`):**
