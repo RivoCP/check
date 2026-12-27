@@ -53,6 +53,7 @@ type CategorySummary struct {
 
 type DomainReport struct {
 	Domain    string          `json:"domain"`
+	Mode      string          `json:"mode"` // mail | web | all
 	Selector  string          `json:"selector"`
 	Score     float64         `json:"score"`
 	MaxScore  float64         `json:"max_score"`
@@ -172,6 +173,10 @@ func summarizeCategory(items []CheckItem, category string) CategorySummary {
 }
 
 func RunDomainAudit(ctx context.Context, rawDomain, rawSelector string) (*DomainReport, error) {
+	return RunDomainAuditWithMode(ctx, rawDomain, rawSelector, "all")
+}
+
+func RunDomainAuditWithMode(ctx context.Context, rawDomain, rawSelector, rawMode string) (*DomainReport, error) {
 	start := time.Now()
 	domain, err := NormalizeDomain(rawDomain)
 	if err != nil {
@@ -181,6 +186,12 @@ func RunDomainAudit(ctx context.Context, rawDomain, rawSelector string) (*Domain
 	if !selectorRe.MatchString(selector) {
 		selector = "default"
 	}
+	mode := strings.ToLower(strings.TrimSpace(rawMode))
+	if mode != "mail" && mode != "web" {
+		mode = "all"
+	}
+	doMail := mode == "mail" || mode == "all"
+	doWeb := mode == "web" || mode == "all"
 
 	resolver := &net.Resolver{}
 	ips, _ := resolver.LookupIPAddr(ctx, domain)
@@ -200,30 +211,33 @@ func RunDomainAudit(ctx context.Context, rawDomain, rawSelector string) (*Domain
 		}
 	}
 
-	// MX Lookup
-	mxRecs, _ := resolver.LookupMX(ctx, domain)
+	// MX Lookup (only needed for mail or all mode)
+	var mxRecs []*net.MX
 	var mxHosts []string
 	var mailIPv4 string
-	for _, mx := range mxRecs {
-		host := strings.TrimSuffix(strings.ToLower(mx.Host), ".")
-		if host != "" {
-			mxHosts = append(mxHosts, host)
-		}
-	}
 	primaryMX := ""
-	if len(mxHosts) > 0 {
-		primaryMX = mxHosts[0]
-		if mIPs, err := resolver.LookupIPAddr(ctx, primaryMX); err == nil {
-			for _, ipa := range mIPs {
-				if v4 := ipa.IP.To4(); v4 != nil && IsPublicIP(v4) {
-					mailIPv4 = v4.String()
-					break
+	if doMail {
+		mxRecs, _ = resolver.LookupMX(ctx, domain)
+		for _, mx := range mxRecs {
+			host := strings.TrimSuffix(strings.ToLower(mx.Host), ".")
+			if host != "" {
+				mxHosts = append(mxHosts, host)
+			}
+		}
+		if len(mxHosts) > 0 {
+			primaryMX = mxHosts[0]
+			if mIPs, err := resolver.LookupIPAddr(ctx, primaryMX); err == nil {
+				for _, ipa := range mIPs {
+					if v4 := ipa.IP.To4(); v4 != nil && IsPublicIP(v4) {
+						mailIPv4 = v4.String()
+						break
+					}
 				}
 			}
 		}
-	}
-	if mailIPv4 == "" {
-		mailIPv4 = primaryPublicIPv4
+		if mailIPv4 == "" {
+			mailIPv4 = primaryPublicIPv4
+		}
 	}
 
 	// Pre-fetch HTTPS HEAD/GET once for web checks so we don't hit the origin 4 times
@@ -274,39 +288,48 @@ func RunDomainAudit(ctx context.Context, rawDomain, rawSelector string) (*Domain
 		return smtpTLSState, smtpTLSErr
 	}
 
-	results := make([]CheckItem, 20)
-	var wg sync.WaitGroup
-	run := func(idx int, fn func() CheckItem) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			results[idx] = fn()
-		}()
+	type task struct {
+		fn func() CheckItem
+	}
+	var tasks []task
+	if doMail {
+		tasks = append(tasks,
+			task{func() CheckItem { return checkMX(mxRecs) }},
+			task{func() CheckItem { return checkSPF(ctx, resolver, domain) }},
+			task{func() CheckItem { return checkDKIM(ctx, resolver, domain, selector) }},
+			task{func() CheckItem { return checkDMARC(ctx, resolver, domain) }},
+			task{func() CheckItem { return checkRDNS(ctx, resolver, mailIPv4, mxHosts) }},
+			task{func() CheckItem { return checkMailTLS(primaryMX, getSMTPTLS) }},
+			task{func() CheckItem { return checkDANE(ctx, primaryMX, getSMTPTLS) }},
+			task{func() CheckItem { return checkMTASTS(ctx, resolver, domain) }},
+			task{func() CheckItem { return checkTLSRPT(ctx, resolver, domain) }},
+			task{func() CheckItem { return checkDNSSEC(ctx, domain) }},
+			task{func() CheckItem { return checkBIMI(ctx, resolver, domain) }},
+			task{func() CheckItem { return checkDNSBL(ctx, resolver, mailIPv4) }},
+		)
+	}
+	if doWeb {
+		tasks = append(tasks,
+			task{func() CheckItem { return checkWebDNS(ipv4s, ipv6s) }},
+			task{func() CheckItem { return checkHTTPSandTLS(ctx, domain, primaryPublicIPv4) }},
+			task{func() CheckItem { return checkHTTPRedirect(ctx, domain, primaryPublicIPv4) }},
+			task{func() CheckItem { return checkHTTPProtocols(getWebResp) }},
+			task{func() CheckItem { return checkHSTS(getWebResp) }},
+			task{func() CheckItem { return checkSecurityHeaders(getWebResp) }},
+			task{func() CheckItem { return checkCAA(ctx, domain) }},
+			task{func() CheckItem { return checkCompressionAndTTFB(getWebResp) }},
+		)
 	}
 
-	// 12 Mail & Deliverability Checks
-	run(0, func() CheckItem { return checkMX(mxRecs) })
-	run(1, func() CheckItem { return checkSPF(ctx, resolver, domain) })
-	run(2, func() CheckItem { return checkDKIM(ctx, resolver, domain, selector) })
-	run(3, func() CheckItem { return checkDMARC(ctx, resolver, domain) })
-	run(4, func() CheckItem { return checkRDNS(ctx, resolver, mailIPv4, mxHosts) })
-	run(5, func() CheckItem { return checkMailTLS(primaryMX, getSMTPTLS) })
-	run(6, func() CheckItem { return checkDANE(ctx, primaryMX, getSMTPTLS) })
-	run(7, func() CheckItem { return checkMTASTS(ctx, resolver, domain) })
-	run(8, func() CheckItem { return checkTLSRPT(ctx, resolver, domain) })
-	run(9, func() CheckItem { return checkDNSSEC(ctx, domain) })
-	run(10, func() CheckItem { return checkBIMI(ctx, resolver, domain) })
-	run(11, func() CheckItem { return checkDNSBL(ctx, resolver, mailIPv4) })
-
-	// 8 Website, TLS & Security Checks
-	run(12, func() CheckItem { return checkWebDNS(ipv4s, ipv6s) })
-	run(13, func() CheckItem { return checkHTTPSandTLS(ctx, domain, primaryPublicIPv4) })
-	run(14, func() CheckItem { return checkHTTPRedirect(ctx, domain, primaryPublicIPv4) })
-	run(15, func() CheckItem { return checkHTTPProtocols(getWebResp) })
-	run(16, func() CheckItem { return checkHSTS(getWebResp) })
-	run(17, func() CheckItem { return checkSecurityHeaders(getWebResp) })
-	run(18, func() CheckItem { return checkCAA(ctx, domain) })
-	run(19, func() CheckItem { return checkCompressionAndTTFB(getWebResp) })
+	results := make([]CheckItem, len(tasks))
+	var wg sync.WaitGroup
+	for i, t := range tasks {
+		wg.Add(1)
+		go func(idx int, fn func() CheckItem) {
+			defer wg.Done()
+			results[idx] = fn()
+		}(i, t.fn)
+	}
 
 	wg.Wait()
 
@@ -316,6 +339,7 @@ func RunDomainAudit(ctx context.Context, rawDomain, rawSelector string) (*Domain
 
 	return &DomainReport{
 		Domain:    domain,
+		Mode:      mode,
 		Selector:  selector,
 		Score:     overall.Score,
 		MaxScore:  10.0,

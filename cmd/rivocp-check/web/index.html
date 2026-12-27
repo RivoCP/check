@@ -245,7 +245,12 @@
       grid-template-columns: 1fr 170px auto;
       gap: 12px;
     }
-    @media (max-width: 680px) { .form-row { grid-template-columns: 1fr; } }
+    .form-row-web {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+    }
+    @media (max-width: 680px) { .form-row, .form-row-web { grid-template-columns: 1fr; } }
 
     input {
       width: 100%;
@@ -609,28 +614,47 @@
 
     <div class="tabs-center">
       <div class="tabs" role="tablist">
-        <button id="tabDomain" class="tab-btn active" type="button">🔍 Domain &amp; DNS Audit</button>
-        <button id="tabSmtp" class="tab-btn" type="button">✉️ Live SMTP Test Inbox</button>
+        <button id="tabMail" class="tab-btn active" type="button">✉️ E-Mail-Check</button>
+        <button id="tabWeb" class="tab-btn" type="button">🌐 Webseiten-Check</button>
+        <button id="tabSmtp" class="tab-btn" type="button">📬 Live SMTP Test Inbox</button>
       </div>
     </div>
 
-    <!-- TAB 1: DOMAIN AUDIT -->
-    <div id="panelDomain">
+    <!-- TAB 1: E-MAIL CHECK -->
+    <div id="panelMail">
       <div class="card">
-        <form id="checkForm" class="form-row">
-          <input id="domainInput" type="text" placeholder="Enter domain (e.g. lechner-widmann.eu)" required />
-          <input id="selectorInput" type="text" value="default" placeholder="DKIM selector" />
-          <button id="runBtn" class="btn-primary" type="submit">Run Full Audit →</button>
+        <form id="mailForm" class="form-row">
+          <input id="mailDomainInput" type="text" placeholder="E-Mail-Domain eingeben (z. B. lechner-widmann.eu)" required />
+          <input id="selectorInput" type="text" value="default" placeholder="DKIM-Selector" />
+          <button id="runMailBtn" class="btn-primary" type="submit">✉️ E-Mail prüfen →</button>
         </form>
         <div class="examples">
-          <span>Quick test:</span>
-          <button type="button" class="example-chip" data-domain="lechner-widmann.eu">lechner-widmann.eu</button>
-          <button type="button" class="example-chip" data-domain="goover.email">goover.email</button>
-          <button type="button" class="example-chip" data-domain="rivocp.com">rivocp.com</button>
+          <span>Schnelltest:</span>
+          <button type="button" class="example-chip mail-example" data-domain="lechner-widmann.eu">lechner-widmann.eu</button>
+          <button type="button" class="example-chip mail-example" data-domain="goover.email">goover.email</button>
+          <button type="button" class="example-chip mail-example" data-domain="goover.dev">goover.dev</button>
         </div>
       </div>
 
-      <div id="resultCard" class="card hidden"></div>
+      <div id="mailResultCard" class="card hidden"></div>
+    </div>
+
+    <!-- TAB 2: WEBSITE CHECK -->
+    <div id="panelWeb" class="hidden">
+      <div class="card">
+        <form id="webForm" class="form-row-web">
+          <input id="webDomainInput" type="text" placeholder="Webseite eingeben (z. B. rivocp.com oder oldnoob.live)" required />
+          <button id="runWebBtn" class="btn-primary" type="submit">🌐 Webseite prüfen →</button>
+        </form>
+        <div class="examples">
+          <span>Schnelltest:</span>
+          <button type="button" class="example-chip web-example" data-domain="rivocp.com">rivocp.com</button>
+          <button type="button" class="example-chip web-example" data-domain="oldnoob.live">oldnoob.live</button>
+          <button type="button" class="example-chip web-example" data-domain="check.rivocp.com">check.rivocp.com</button>
+        </div>
+      </div>
+
+      <div id="webResultCard" class="card hidden"></div>
     </div>
 
     <!-- TAB 2: LIVE SMTP TEST INBOX -->
@@ -692,19 +716,23 @@
     applyTheme(savedTheme);
     themeToggle.addEventListener('click', () => applyTheme(html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
 
-    // Tabs
-    const tabDomain = document.getElementById('tabDomain');
+    // Tabs (strictly separated: Mail Check | Website Check | Live SMTP Test Inbox)
+    const tabMail = document.getElementById('tabMail');
+    const tabWeb = document.getElementById('tabWeb');
     const tabSmtp = document.getElementById('tabSmtp');
-    const panelDomain = document.getElementById('panelDomain');
+    const panelMail = document.getElementById('panelMail');
+    const panelWeb = document.getElementById('panelWeb');
     const panelSmtp = document.getElementById('panelSmtp');
     function switchTab(name) {
-      const isDom = name === 'domain';
-      tabDomain.classList.toggle('active', isDom);
-      tabSmtp.classList.toggle('active', !isDom);
-      panelDomain.classList.toggle('hidden', !isDom);
-      panelSmtp.classList.toggle('hidden', isDom);
+      tabMail.classList.toggle('active', name === 'mail');
+      tabWeb.classList.toggle('active', name === 'web');
+      tabSmtp.classList.toggle('active', name === 'smtp');
+      panelMail.classList.toggle('hidden', name !== 'mail');
+      panelWeb.classList.toggle('hidden', name !== 'web');
+      panelSmtp.classList.toggle('hidden', name !== 'smtp');
     }
-    tabDomain.addEventListener('click', () => switchTab('domain'));
+    tabMail.addEventListener('click', () => switchTab('mail'));
+    tabWeb.addEventListener('click', () => switchTab('web'));
     tabSmtp.addEventListener('click', () => switchTab('smtp'));
 
     function esc(s) {
@@ -731,17 +759,18 @@
       }
     })();
 
-    // Domain Audit
-    const form = document.getElementById('checkForm');
-    const resultCard = document.getElementById('resultCard');
-    const runBtn = document.getElementById('runBtn');
-
-    let lastAuditData = null;
-    let activeFilter = 'all';
+    // Strict Separate Mail Check & Website Check Rendering
+    const mailForm = document.getElementById('mailForm');
+    const webForm = document.getElementById('webForm');
+    const mailResultCard = document.getElementById('mailResultCard');
+    const webResultCard = document.getElementById('webResultCard');
+    const runMailBtn = document.getElementById('runMailBtn');
+    const runWebBtn = document.getElementById('runWebBtn');
+    const auditState = { mail: { data: null, filter: 'all' }, web: { data: null, filter: 'all' } };
 
     function renderCheckCards(list) {
       if (!list.length) {
-        return '<div class="mono" style="padding:12px 0;">Keine Einträge für diesen Filter.</div>';
+        return '<div class="mono" style="padding:12px 0;">Alle Checks bestanden — keine offenen Probleme oder Tipps! 🎉</div>';
       }
       return '<div class="check-grid">' + list.map(c => `
         <div class="check-item ${esc(c.status)}">
@@ -754,8 +783,10 @@
         </div>`).join('') + '</div>';
     }
 
-    function renderAuditReport(data, filter) {
-      activeFilter = filter || 'all';
+    function renderModeReport(mode, data, filter) {
+      auditState[mode] = { data, filter: filter || 'all' };
+      const card = mode === 'mail' ? mailResultCard : webResultCard;
+      const activeFilter = filter || 'all';
       const score = Number(data.score || 0);
       const strokeColor = score >= 8.5 ? '#10b981' : (score >= 6.5 ? '#f59e0b' : '#f43f5e');
       const tone = score >= 8.5 ? 'pass' : (score >= 6.5 ? 'warn' : 'fail');
@@ -763,45 +794,14 @@
       const dashOffset = circ * (1 - Math.max(0, Math.min(10, score)) / 10);
 
       const allChecks = data.checks || [];
-      const matches = (c) => {
-        if (activeFilter === 'issues') return c.status === 'fail' || c.status === 'warn' || Boolean(c.hint);
-        return true;
-      };
-      const mailChecks = allChecks.filter(c => c.category === 'mail' && matches(c));
-      const webChecks = allChecks.filter(c => c.category === 'web' && matches(c));
-      const issueCount = allChecks.filter(c => c.status === 'fail' || c.status === 'warn' || Boolean(c.hint)).length;
+      const issueChecks = allChecks.filter(c => c.status === 'fail' || c.status === 'warn' || Boolean(c.hint));
+      const shown = activeFilter === 'issues' ? issueChecks : allChecks;
+      const metaLine = mode === 'mail'
+        ? `Geprüft in ${esc(data.duration)} · MX: ${esc((data.mx_hosts || []).join(', ') || '—')} · Selector: ${esc(data.selector)}`
+        : `Geprüft in ${esc(data.duration)} · IPv4: ${esc((data.ipv4 || []).join(', ') || '—')}${(data.ipv6 && data.ipv6.length) ? ' · IPv6: ' + esc(data.ipv6.join(', ')) : ''}`;
+      const sectionLabel = mode === 'mail' ? '✉️ E-Mail & Deliverability' : '🌐 Website, TLS & Security';
 
-      const mailSum = data.mail || { score: 0, grade: '—', passed: 0, warnings: 0, failed: 0 };
-      const webSum = data.web || { score: 0, grade: '—', passed: 0, warnings: 0, failed: 0 };
-      const sumTone = (s) => s >= 8.5 ? 'pass' : (s >= 6.5 ? 'warn' : 'fail');
-
-      let sectionsHtml = '';
-      if (activeFilter === 'all' || activeFilter === 'mail' || activeFilter === 'issues') {
-        sectionsHtml += `
-          <div class="section-head">
-            <div class="section-title">✉️ E-Mail &amp; Deliverability <span class="badge ${sumTone(mailSum.score)}">${Number(mailSum.score).toFixed(1)} / 10 (${esc(mailSum.grade)})</span></div>
-            <div class="stat-row">
-              <span class="badge pass">✓ ${mailSum.passed} PASS</span>
-              ${mailSum.warnings ? `<span class="badge warn">⚠ ${mailSum.warnings} WARN</span>` : ''}
-              ${mailSum.failed ? `<span class="badge fail">✗ ${mailSum.failed} FAIL</span>` : ''}
-            </div>
-          </div>
-          ${renderCheckCards(mailChecks)}`;
-      }
-      if (activeFilter === 'all' || activeFilter === 'web' || activeFilter === 'issues') {
-        sectionsHtml += `
-          <div class="section-head">
-            <div class="section-title">🌐 Website, TLS &amp; Security <span class="badge ${sumTone(webSum.score)}">${Number(webSum.score).toFixed(1)} / 10 (${esc(webSum.grade)})</span></div>
-            <div class="stat-row">
-              <span class="badge pass">✓ ${webSum.passed} PASS</span>
-              ${webSum.warnings ? `<span class="badge warn">⚠ ${webSum.warnings} WARN</span>` : ''}
-              ${webSum.failed ? `<span class="badge fail">✗ ${webSum.failed} FAIL</span>` : ''}
-            </div>
-          </div>
-          ${renderCheckCards(webChecks)}`;
-      }
-
-      resultCard.innerHTML = `
+      card.innerHTML = `
         <div class="score-hero">
           <div class="gauge">
             <svg viewBox="0 0 96 96">
@@ -816,9 +816,7 @@
               <span style="font-size:22px;font-weight:800;letter-spacing:-0.02em;">${esc(data.domain)}</span>
               <span class="stat-pill ${tone}">Grade ${esc(data.grade)}</span>
             </div>
-            <div class="mono" style="margin-top:6px;">
-              Checked in ${esc(data.duration)} · IPv4: ${esc((data.ipv4 || []).join(', ') || '—')}${(data.ipv6 && data.ipv6.length) ? ' · IPv6: ' + esc(data.ipv6.join(', ')) : ''}
-            </div>
+            <div class="mono" style="margin-top:6px;">${metaLine}</div>
           </div>
           <div class="stat-row">
             <span class="stat-pill pass">✓ ${data.passed} PASS</span>
@@ -826,51 +824,79 @@
             ${data.failed ? `<span class="stat-pill fail">✗ ${data.failed} FAIL</span>` : ''}
           </div>
         </div>
-        <div class="filter-bar">
-          <button type="button" class="filter-btn ${activeFilter === 'all' ? 'active' : ''}" data-filter="all">Alle (${allChecks.length})</button>
-          <button type="button" class="filter-btn ${activeFilter === 'issues' ? 'active' : ''}" data-filter="issues">💡 Tipps &amp; Probleme (${issueCount})</button>
-          <button type="button" class="filter-btn ${activeFilter === 'mail' ? 'active' : ''}" data-filter="mail">✉️ Nur E-Mail (12)</button>
-          <button type="button" class="filter-btn ${activeFilter === 'web' ? 'active' : ''}" data-filter="web">🌐 Nur Website (8)</button>
+        <div class="section-head" style="margin-top:0;">
+          <div class="section-title">${sectionLabel}</div>
+          <div class="filter-bar" style="margin-bottom:0;">
+            <button type="button" class="filter-btn ${activeFilter === 'all' ? 'active' : ''}" data-filter="all">Alle (${allChecks.length})</button>
+            <button type="button" class="filter-btn ${activeFilter === 'issues' ? 'active' : ''}" data-filter="issues">💡 Tipps &amp; Probleme (${issueChecks.length})</button>
+          </div>
         </div>
-        ${sectionsHtml}`;
+        ${renderCheckCards(shown)}`;
 
-      resultCard.querySelectorAll('.filter-btn').forEach(btn => {
-        btn.addEventListener('click', () => renderAuditReport(lastAuditData, btn.dataset.filter));
+      card.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => renderModeReport(mode, auditState[mode].data, btn.dataset.filter));
       });
     }
 
-    async function runDomainAudit(domain, selector) {
-      document.getElementById('domainInput').value = domain;
+    async function runMailAudit(domain, selector) {
+      document.getElementById('mailDomainInput').value = domain;
       document.getElementById('selectorInput').value = selector || 'default';
-      switchTab('domain');
-      runBtn.disabled = true;
-      runBtn.textContent = 'Inspecting...';
-      resultCard.classList.remove('hidden');
-      resultCard.innerHTML = '<div style="text-align:center;padding:24px;color:var(--fg-muted);font-weight:600;">⚡ Running 20 live Mail, DNS, DANE, TLS &amp; Security checks in parallel...</div>';
-
+      switchTab('mail');
+      runMailBtn.disabled = true;
+      runMailBtn.textContent = 'Prüfe E-Mail...';
+      mailResultCard.classList.remove('hidden');
+      mailResultCard.innerHTML = '<div style="text-align:center;padding:24px;color:var(--fg-muted);font-weight:600;">⚡ Prüfe 12 E-Mail-Standards (MX, SPF, DKIM, DMARC, FCrDNS, Mail-TLS, DANE, MTA-STS, TLS-RPT, DNSSEC, BIMI, 8× DNSBL)...</div>';
       try {
-        const res = await fetch(`/api/v1/check/domain?domain=${encodeURIComponent(domain)}&selector=${encodeURIComponent(selector || 'default')}`);
+        const res = await fetch(`/api/v1/check/mail?domain=${encodeURIComponent(domain)}&selector=${encodeURIComponent(selector || 'default')}`);
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Audit failed');
-        lastAuditData = data;
-        renderAuditReport(data, 'all');
+        if (!res.ok) throw new Error(data.error || 'E-Mail-Check fehlgeschlagen');
+        renderModeReport('mail', data, 'all');
       } catch (err) {
-        resultCard.innerHTML = `<div class="stat-pill fail" style="display:inline-block;">Error: ${esc(err.message)}</div>`;
+        mailResultCard.innerHTML = `<div class="stat-pill fail" style="display:inline-block;">Error: ${esc(err.message)}</div>`;
       } finally {
-        runBtn.disabled = false;
-        runBtn.textContent = 'Run Full Audit →';
+        runMailBtn.disabled = false;
+        runMailBtn.textContent = '✉️ E-Mail prüfen →';
       }
     }
 
-    form.addEventListener('submit', (e) => {
+    async function runWebAudit(domain) {
+      document.getElementById('webDomainInput').value = domain;
+      switchTab('web');
+      runWebBtn.disabled = true;
+      runWebBtn.textContent = 'Prüfe Webseite...';
+      webResultCard.classList.remove('hidden');
+      webResultCard.innerHTML = '<div style="text-align:center;padding:24px;color:var(--fg-muted);font-weight:600;">⚡ Prüfe 8 Webseiten-Standards (IPv4/IPv6, HTTPS/TLS 1.3, Redirect, HTTP/2 &amp; HTTP/3, HSTS, Security-Header, CAA, Compression &amp; TTFB)...</div>';
+      try {
+        const res = await fetch(`/api/v1/check/web?domain=${encodeURIComponent(domain)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Webseiten-Check fehlgeschlagen');
+        renderModeReport('web', data, 'all');
+      } catch (err) {
+        webResultCard.innerHTML = `<div class="stat-pill fail" style="display:inline-block;">Error: ${esc(err.message)}</div>`;
+      } finally {
+        runWebBtn.disabled = false;
+        runWebBtn.textContent = '🌐 Webseite prüfen →';
+      }
+    }
+
+    mailForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      const domain = document.getElementById('domainInput').value.trim();
+      const domain = document.getElementById('mailDomainInput').value.trim();
       const selector = document.getElementById('selectorInput').value.trim() || 'default';
-      if (domain) runDomainAudit(domain, selector);
+      if (domain) runMailAudit(domain, selector);
     });
 
-    document.querySelectorAll('.example-chip').forEach(btn => {
-      btn.addEventListener('click', () => runDomainAudit(btn.dataset.domain, 'default'));
+    webForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const domain = document.getElementById('webDomainInput').value.trim();
+      if (domain) runWebAudit(domain);
+    });
+
+    document.querySelectorAll('.mail-example').forEach(btn => {
+      btn.addEventListener('click', () => runMailAudit(btn.dataset.domain, 'default'));
+    });
+    document.querySelectorAll('.web-example').forEach(btn => {
+      btn.addEventListener('click', () => runWebAudit(btn.dataset.domain));
     });
 
     // Live SMTP Test Inbox + Auto-Polling
@@ -912,7 +938,7 @@
 
       const auditBtn = document.getElementById('auditSenderBtn');
       if (auditBtn && senderDomain) {
-        auditBtn.addEventListener('click', () => runDomainAudit(senderDomain, 'default'));
+        auditBtn.addEventListener('click', () => runMailAudit(senderDomain, 'default'));
       }
     }
 

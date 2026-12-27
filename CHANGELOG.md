@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - **Separated Mail & Website UI Sections + Filter Bar:** Split the report into dedicated **E-Mail & Deliverability (12)** and **Website, TLS & Security (8)** sections with per-category sub-scores/grades and 1-click filters (`Alle`, `Tipps & Probleme`, `Nur E-Mail`, `Nur Website`).
 
 ### Changed
+- **Strictly Separated Mail Check & Website Check (`internal/checker/checker.go`, `cmd/rivocp-check/main.go`, `web/index.html`):**
+  - Added dedicated `/api/v1/check/mail` (`mode=mail`, 12 Mail checks only) and `/api/v1/check/web` (`mode=web`, 8 Website checks only) endpoints while keeping `/api/v1/check/domain` backwards-compatible.
+  - Split the UI into 3 strictly separate top-level tabs (**✉️ E-Mail-Check**, **🌐 Webseiten-Check**, **📬 Live SMTP Test Inbox**) with independent forms, scores, grades, and quick-test chips so Mail-only and Website-only domains never penalize each other's scores.
 - **Go 1.27 Toolchain (`go.mod`, `Dockerfile`):** Upgraded `RivoCP/check` to **Go 1.27** (`golang:1.27-trixie` builder).
 - **Vibrant Modern Web UI & Auto-Polling Live SMTP Inbox (`cmd/rivocp-check/web/index.html`):**
   - Redesigned the web interface with a colorful aurora dark/light theme (cyan, violet, emerald, amber, and rose accents), animated SVG circular score gauge, 2-column color-coded audit cards, quick-test chips, and Light/Dark switcher.

@@ -85,23 +85,33 @@ func main() {
 		})
 	})
 
-	mux.HandleFunc("GET /api/v1/check/domain", func(w http.ResponseWriter, r *http.Request) {
-		if !limiter.allow(clientIP(r)) {
-			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limit exceeded (30 req/min)"})
-			return
-		}
-		domain := r.URL.Query().Get("domain")
-		selector := r.URL.Query().Get("selector")
-		auditCtx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
-		defer cancel()
+	handleAudit := func(forcedMode string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if !limiter.allow(clientIP(r)) {
+				writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limit exceeded (30 req/min)"})
+				return
+			}
+			domain := r.URL.Query().Get("domain")
+			selector := r.URL.Query().Get("selector")
+			mode := forcedMode
+			if mode == "" {
+				mode = r.URL.Query().Get("mode")
+			}
+			auditCtx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+			defer cancel()
 
-		report, err := checker.RunDomainAudit(auditCtx, domain, selector)
-		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-			return
+			report, err := checker.RunDomainAuditWithMode(auditCtx, domain, selector, mode)
+			if err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+				return
+			}
+			writeJSON(w, http.StatusOK, report)
 		}
-		writeJSON(w, http.StatusOK, report)
-	})
+	}
+
+	mux.HandleFunc("GET /api/v1/check/domain", handleAudit(""))
+	mux.HandleFunc("GET /api/v1/check/mail", handleAudit("mail"))
+	mux.HandleFunc("GET /api/v1/check/web", handleAudit("web"))
 
 	mux.HandleFunc("POST /api/v1/mailtest/session", func(w http.ResponseWriter, r *http.Request) {
 		if !limiter.allow(clientIP(r)) {
