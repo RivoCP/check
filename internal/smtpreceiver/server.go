@@ -139,10 +139,26 @@ func handleConn(conn net.Conn, hostname string, store *Store) {
 			helo = strings.TrimSpace(line[5:])
 			writeLine("250 " + hostname)
 		case strings.HasPrefix(upper, "MAIL FROM:"):
-			mailFrom = strings.Trim(strings.TrimSpace(line[10:]), "<>")
+			rawFrom := strings.TrimSpace(line[10:])
+			if lt := strings.IndexByte(rawFrom, '<'); lt >= 0 {
+				if gt := strings.IndexByte(rawFrom[lt+1:], '>'); gt >= 0 {
+					rawFrom = rawFrom[lt+1 : lt+1+gt]
+				}
+			} else if sp := strings.IndexByte(rawFrom, ' '); sp >= 0 {
+				rawFrom = rawFrom[:sp]
+			}
+			mailFrom = strings.TrimSpace(rawFrom)
 			writeLine("250 2.1.0 Ok")
 		case strings.HasPrefix(upper, "RCPT TO:"):
-			rcpt := strings.ToLower(strings.Trim(strings.TrimSpace(line[8:]), "<>"))
+			rawRcpt := strings.TrimSpace(line[8:])
+			if lt := strings.IndexByte(rawRcpt, '<'); lt >= 0 {
+				if gt := strings.IndexByte(rawRcpt[lt+1:], '>'); gt >= 0 {
+					rawRcpt = rawRcpt[lt+1 : lt+1+gt]
+				}
+			} else if sp := strings.IndexByte(rawRcpt, ' '); sp >= 0 {
+				rawRcpt = rawRcpt[:sp]
+			}
+			rcpt := strings.ToLower(strings.TrimSpace(rawRcpt))
 			local := strings.SplitN(rcpt, "@", 2)[0]
 			if _, ok := store.Get(local); !ok {
 				writeLine("550 5.1.1 Unknown test inbox (no open relay)")
